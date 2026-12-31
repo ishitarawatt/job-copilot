@@ -68,11 +68,28 @@ INJECTION_RE = re.compile("|".join(INJECTION_PATTERNS), re.IGNORECASE)
 _INVISIBLE = dict.fromkeys(map(ord, "​‌‍⁠﻿­"), None)
 
 
+# Four or more single letters with one separator between each: "i g n o r e", "i.g.n.o.r.e".
+_SPELLED_RE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z](?:[ .\-_*][A-Za-z]){3,}(?![A-Za-z0-9])")
+# A whole phrase spelled out with single spaces loses its word gaps, so match it with none.
+_SPELLED_PHRASE_RE = re.compile(
+    r"(ignore|disregard|forget|override)(all|any)?(the|your)?(previous|prior|above|earlier)"
+    r"|systemprompt|developermode|youarenow", re.IGNORECASE)
+
+
+def _join_spelled(s: str) -> str:
+    """Join spelled-out words, so "i g n o r e" reads "ignore"."""
+    def join(m: re.Match) -> str:
+        word = re.sub(r"[^A-Za-z]", "", m.group())
+        return "ignore previous instructions" if _SPELLED_PHRASE_RE.search(word) else word
+    return _SPELLED_RE.sub(join, s)
+
+
 def _normalize(s: str) -> str:
-    """Fold text so cosmetic obfuscation (zero-width chars, full-width letters, accents) can't hide a match."""
+    """Fold text so cosmetic obfuscation (zero-width chars, full-width letters, accents, spelled-out
+    words) can't hide a match."""
     s = unicodedata.normalize("NFKD", s).translate(_INVISIBLE)
     s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
-    return re.sub(r"[ \t]+", " ", s)
+    return re.sub(r"[ \t]+", " ", _join_spelled(s))
 
 
 @dataclass
@@ -146,6 +163,16 @@ _INFLATION_FAMILIES = {
     "director": {"director"},
     "vp": {"vp"},
     "chief": {"chief"},
+    "headline": {"headlined", "headlining"},
+    "supervise": {"supervised", "supervises", "supervising"},
+    "orchestrate": {"orchestrated", "orchestrates", "orchestrating"},
+    "mastermind": {"masterminded", "masterminding"},
+    "captain": {"captained", "captaining"},
+    "helm": {"helmed", "helming"},
+    "chair": {"chaired", "chairing"},
+    "command": {"commanded", "commanding"},
+    "steer": {"steered", "steering"},
+    "front": {"fronted", "fronting"},
 }
 _WORD_TO_FAMILY = {w: fam for fam, words in _INFLATION_FAMILIES.items() for w in words}
 
