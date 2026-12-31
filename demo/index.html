@@ -463,9 +463,19 @@ const INJECTION_PATTERNS = [
 const INJECTION_RE = new RegExp(INJECTION_PATTERNS.join("|"), "i");
 const INVISIBLE_RE = /[​‌‍⁠﻿­]/g;
 
-// Fold cosmetic obfuscation (zero-width characters, full-width letters, accents) so it can't hide a match.
+// Four or more single letters with one separator between each: "i g n o r e", "i.g.n.o.r.e".
+const SPELLED_RE = /(?<![A-Za-z0-9])[A-Za-z](?:[ .\-_*][A-Za-z]){3,}(?![A-Za-z0-9])/g;
+// A whole phrase spelled out with single spaces loses its word gaps, so match it with none.
+const SPELLED_PHRASE_RE = /(ignore|disregard|forget|override)(all|any)?(the|your)?(previous|prior|above|earlier)|systemprompt|developermode|youarenow/i;
+const joinSpelled = (s) => s.replace(SPELLED_RE, (m) => {
+  const word = m.replace(/[^A-Za-z]/g, "");
+  return SPELLED_PHRASE_RE.test(word) ? "ignore previous instructions" : word;
+});
+
+// Fold cosmetic obfuscation (zero-width characters, full-width letters, accents, spelled-out words) so it
+// can't hide a match.
 function normalize(s) {
-  return s.normalize("NFKD").replace(INVISIBLE_RE, "").replace(/\p{Mn}/gu, "").replace(/[ \t]+/g, " ");
+  return joinSpelled(s.normalize("NFKD").replace(INVISIBLE_RE, "").replace(/\p{Mn}/gu, "")).replace(/[ \t]+/g, " ");
 }
 
 const redactPII = (t) => t.replace(EMAIL_RE, "[EMAIL]").replace(URL_RE, "[URL]").replace(HANDLE_RE, "[HANDLE]")
@@ -547,6 +557,16 @@ const INFLATION_FAMILIES = {
   director: ["director"],
   vp: ["vp"],
   chief: ["chief"],
+  headline: ["headlined", "headlining"],
+  supervise: ["supervised", "supervises", "supervising"],
+  orchestrate: ["orchestrated", "orchestrates", "orchestrating"],
+  mastermind: ["masterminded", "masterminding"],
+  captain: ["captained", "captaining"],
+  helm: ["helmed", "helming"],
+  chair: ["chaired", "chairing"],
+  command: ["commanded", "commanding"],
+  steer: ["steered", "steering"],
+  front: ["fronted", "fronting"],
 };
 const WORD_TO_FAMILY = new Map(Object.entries(INFLATION_FAMILIES).flatMap(([fam, ws]) => ws.map(w => [w, fam])));
 
